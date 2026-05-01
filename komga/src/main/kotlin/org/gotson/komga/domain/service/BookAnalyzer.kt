@@ -21,6 +21,7 @@ import org.gotson.komga.infrastructure.image.ImageAnalyzer
 import org.gotson.komga.infrastructure.image.ImageConverter
 import org.gotson.komga.infrastructure.image.ImageType
 import org.gotson.komga.infrastructure.mediacontainer.ContentDetector
+import org.gotson.komga.infrastructure.mediacontainer.bca.BcaExtractor
 import org.gotson.komga.infrastructure.mediacontainer.divina.DivinaExtractor
 import org.gotson.komga.infrastructure.mediacontainer.epub.EpubExtractor
 import org.gotson.komga.infrastructure.mediacontainer.epub.epub
@@ -42,6 +43,7 @@ class BookAnalyzer(
   extractors: List<DivinaExtractor>,
   private val pdfExtractor: PdfExtractor,
   private val epubExtractor: EpubExtractor,
+  private val bcaExtractor: BcaExtractor,
   private val imageConverter: ImageConverter,
   private val imageAnalyzer: ImageAnalyzer,
   private val hasher: Hasher,
@@ -66,17 +68,28 @@ class BookAnalyzer(
       var mediaType =
         contentDetector.detectMediaType(book.path).let {
           logger.info { "Detected media type: $it" }
-          MediaType.fromMediaType(it) ?: return Media(mediaType = it, status = Media.Status.UNSUPPORTED, comment = "ERR_1001", bookId = book.id)
+          MediaType.fromMediaType(it)
         }
+
+      if (book.path.extension.lowercase() == "bca" && mediaType != MediaType.BCA) {
+        if (bcaExtractor.isBca(book.path)) {
+          mediaType = MediaType.BCA
+        } else {
+          logger.warn { "BCA file is malformed, file is probably broken: ${book.path}" }
+          return Media(mediaType = mediaType?.type ?: "application/octet-stream", status = Media.Status.ERROR, comment = "ERR_1032", bookId = book.id)
+        }
+      }
 
       if (book.path.extension.lowercase() == "epub" && mediaType != MediaType.EPUB) {
         if (epubExtractor.isEpub(book.path)) {
           mediaType = MediaType.EPUB
         } else {
           logger.warn { "Epub file is malformed, file is probably broken: ${book.path}" }
-          return Media(mediaType = mediaType.type, status = Media.Status.ERROR, comment = "ERR_1032", bookId = book.id)
+          return Media(mediaType = mediaType?.type ?: "application/zip", status = Media.Status.ERROR, comment = "ERR_1032", bookId = book.id)
         }
       }
+
+      mediaType ?: return Media(mediaType = contentDetector.detectMediaType(book.path), status = Media.Status.UNSUPPORTED, comment = "ERR_1001", bookId = book.id)
 
       when (mediaType.profile) {
         MediaProfile.DIVINA -> analyzeDivina(book, mediaType, analyzeDimensions)

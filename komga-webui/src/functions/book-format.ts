@@ -14,6 +14,8 @@ export function getBookFormatFromMedia(media: MediaDto): BookFormat {
       return media.epubIsKepub ? {type: 'KEPUB', color: '#ff5ab1'} : {type: 'EPUB', color: '#ff5ab1'}
     case 'application/x-rar-compressed; version=5':
       return {type: 'RAR5', color: '#000000'}
+    case 'application/vnd.bca':
+      return {type: 'BCA', color: '#9C27B0'}
     default:
       return {type: media.mediaType, color: '#000000'}
   }
@@ -32,6 +34,8 @@ export function getBookFormatFromMediaType(mediaType: string): BookFormat {
       return {type: 'EPUB', color: '#ff5ab1'}
     case 'application/x-rar-compressed; version=5':
       return {type: 'RAR5', color: '#000000'}
+    case 'application/vnd.bca':
+      return {type: 'BCA', color: '#9C27B0'}
     default:
       return {type: mediaType, color: '#000000'}
   }
